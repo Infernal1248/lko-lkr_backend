@@ -85,9 +85,12 @@ class GenerationController extends Controller
 
     public function index(Request $request): mixed
     {
-        $request->validate(['q' => 'nullable|string|max:160', 'employee_id' => 'nullable|integer|min:1', 'created_from' => 'nullable|date', 'created_before' => 'nullable|date|after:created_from']);
+        $request->validate(['recent' => 'sometimes|boolean', 'q' => 'nullable|string|max:160', 'employee_id' => 'nullable|integer|min:1', 'created_from' => 'nullable|date', 'created_before' => 'nullable|date|after:created_from']);
         $query = Generation::where('user_id', $request->user()->id)->select(['id', 'template_key', 'template_version', 'snapshot', 'created_at', 'deleted_at', 'card_number', 'assigned_at', 'employee_id', 'registry', 'inactive_at', 'source_generation_id', 'corrections'])->when($request->filled('employee_id'), fn ($q) => $q->where('employee_id', $request->integer('employee_id')))->createdPeriod($request->input('created_from'), $request->input('created_before'))->latest();
         $search = mb_strtolower(trim($request->input('q', '')));
+        if ($request->boolean('recent') && $search === '') {
+            $query->limit(5);
+        }
         $rows = $query->get();
         if ($search !== '') {
             $rows = $rows->filter(function ($g) use ($search) {

@@ -119,6 +119,22 @@ class SelectedRegistryExportTest extends TestCase
         $this->getJson('/api/registry/export/pdf?created_from=invalid')->assertUnprocessable();
     }
 
+    public function test_overview_returns_only_the_five_latest_cards_for_the_current_account(): void
+    {
+        $user = $this->account();
+        $employee = $this->employee($user);
+        $ids = [];
+        for ($i = 1; $i <= 7; $i++) {
+            $ids[] = $this->generation($user, $employee, ['created_at' => now()->subMinutes($i)])->id;
+        }
+        $other = $this->account();
+        $this->generation($other, $this->employee($other));
+
+        $recent = $this->actingAs($user)->getJson('/api/generations?recent=1')->assertOk()->assertJsonCount(5, 'data');
+        $this->assertSame(array_slice($ids, 0, 5), $recent->json('data.*.id'));
+        $this->getJson('/api/generations')->assertOk()->assertJsonCount(7, 'data')->assertJsonPath('total', 7);
+    }
+
     public function test_employees_are_returned_together_without_pagination(): void
     {
         $user = $this->account();
